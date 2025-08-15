@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة تحكم العيادة البيطرية</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f3f4f6; margin:0; padding:0; }
+  .container { max-width: 1200px; margin: 20px auto; padding: 10px; }
+  .card { background: #fff; border-radius: 10px; padding: 20px; margin: 10px 0; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+  .card-header { font-weight: bold; margin-bottom: 10px; font-size: 18px; display:flex; justify-content:space-between; align-items:center;}
+  .grid { display: grid; gap: 20px; }
+  .grid-cols-4 { grid-template-columns: repeat(4, 1fr); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+  th { background: #f9fafb; }
+  input { padding: 8px; width: calc(100% - 16px); margin-bottom: 10px; box-sizing: border-box; }
+  button { padding: 8px; background: #3b82f6; color: white; border: none; border-radius: 5px; cursor: pointer; }
+  button:hover { background: #2563eb; }
+  .login-container { display: flex; justify-content: center; align-items: center; height: 100vh; }
+  .text-2xl { font-size: 24px; font-weight: bold; }
+  .text-lg { font-size: 16px; }
+  .btn-small { padding: 4px 8px; font-size: 12px; margin-left:5px; }
+</style>
+</head>
+<body>
+
+<div id="login" class="login-container">
+  <div class="card" style="max-width: 300px;">
+    <div class="card-header">تسجيل الدخول</div>
+    <input type="text" id="username" placeholder="اسم المستخدم">
+    <input type="password" id="password" placeholder="كلمة المرور">
+    <button onclick="handleLogin()">دخول</button>
+  </div>
+</div>
+
+<div id="dashboard" class="container" style="display:none;">
+  <div class="grid grid-cols-4">
+    <div class="card">
+      <div class="card-header">عدد المواعيد اليوم</div>
+      <div class="text-2xl" id="appointments-count"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">الأدوية الناقصة</div>
+      <div class="text-lg" id="medicines-missing"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">الإيرادات هذا الشهر</div>
+      <div class="text-lg" id="revenue"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">إجمالي المرضى</div>
+      <div class="text-lg" id="total-patients"></div>
+    </div>
+  </div>
+
+  <!-- جدول المواعيد -->
+  <div class="card">
+    <div class="card-header">
+      جدول المواعيد
+      <button onclick="showPatientForm()">+</button>
+    </div>
+    <table id="patients-table">
+      <thead>
+        <tr>
+          <th>اسم الحيوان</th>
+          <th>المالك</th>
+          <th>النوع</th>
+          <th>الخدمة</th>
+          <th>التاريخ</th>
+          <th>إجراءات</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div id="patient-form" style="display:none; margin-top:10px;">
+      <input type="hidden" id="edit-patient-id">
+      <input type="text" id="new-patient-name" placeholder="اسم الحيوان">
+      <input type="text" id="new-patient-owner" placeholder="اسم المالك">
+      <input type="text" id="new-patient-type" placeholder="النوع">
+      <input type="text" id="new-patient-service" placeholder="الخدمة">
+      <input type="date" id="new-patient-date">
+      <button onclick="savePatient()">حفظ</button>
+    </div>
+  </div>
+
+  <!-- جدول الأدوية -->
+  <div class="card">
+    <div class="card-header">
+      إدارة المخزون
+      <button onclick="showMedicineForm()">+</button>
+    </div>
+    <table id="medicines-table">
+      <thead>
+        <tr>
+          <th>اسم الدواء</th>
+          <th>الكمية</th>
+          <th>إجراءات</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div id="medicine-form" style="display:none; margin-top:10px;">
+      <input type="hidden" id="edit-medicine-id">
+      <input type="text" id="new-medicine-name" placeholder="اسم الدواء">
+      <input type="number" id="new-medicine-qty" placeholder="الكمية">
+      <button onclick="saveMedicine()">حفظ</button>
+    </div>
+  </div>
+
+  <!-- جدول الفواتير -->
+  <div class="card">
+    <div class="card-header">
+      الفواتير
+      <button onclick="showInvoiceForm()">+</button>
+    </div>
+    <table id="invoices-table">
+      <thead>
+        <tr>
+          <th>اسم الحيوان</th>
+          <th>المبلغ</th>
+          <th>التاريخ</th>
+          <th>إجراءات</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div id="invoice-form" style="display:none; margin-top:10px;">
+      <input type="hidden" id="edit-invoice-id">
+      <input type="text" id="new-invoice-patient" placeholder="اسم الحيوان">
+      <input type="number" id="new-invoice-amount" placeholder="المبلغ">
+      <input type="date" id="new-invoice-date">
+      <button onclick="saveInvoice()">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let patients = [
+  { id: 1, name: "روكي", owner: "أحمد", type: "كلب", service: "كشف", date: "2025-08-10" },
+  { id: 2, name: "لوسي", owner: "مريم", type: "قطة", service: "جرومنج", date: "2025-08-11" }
+];
+
+let medicines = [
+  { id: 1, name: "فاكسين DHPPi", quantity: 2 },
+  { id: 2, name: "دواء مضاد حيوي", quantity: 0 }
+];
+
+let invoices = [
+  { id: 1, patient: "روكي", amount: 300, date: "2025-08-10" },
+  { id: 2, patient: "لوسي", amount: 150, date: "2025-08-11" }
+];
+
+function handleLogin() {
+  const username = document.getElementById("username").value;
+  const password = document.getElementById("password").value;
+  if(username==="admin" && password==="1234"){
+    document.getElementById("login").style.display="none";
+    document.getElementById("dashboard").style.display="block";
+    loadDashboard();
+  } else alert("بيانات الدخول غير صحيحة");
+}
+
+function loadDashboard(){
+  document.getElementById("appointments-count").innerText = patients.length;
+  document.getElementById("medicines-missing").innerText = medicines.filter(m=>m.quantity===0).length + " أدوية تحتاج إعادة الطلب";
+  document.getElementById("revenue").innerText = invoices.reduce((sum,inv)=>sum+inv.amount,0) + " جنيه";
+  document.getElementById("total-patients").innerText = patients.length;
+  renderPatients(); renderMedicines(); renderInvoices();
+}
+
+// --- Patients ---
+function renderPatients(){
+  const tbody = document.querySelector("#patients-table tbody");
+  tbody.innerHTML="";
+  patients.forEach(p=>{
+    const row = document.createElement("tr");
+    row.innerHTML = `<td>${p.name}</td>
+                     <td>${p.owner}</td>
+                     <td>${p.type}</td>
+                     <td>${p.service}</td>
+                     <td>${p.date}</td>
+                     <td>
+                      <button class="btn-small" onclick="editPatient(${p.id})">تعديل</button>
+                      <button class="btn-small" onclick="deletePatient(${p.id})">حذف</button>
+                     </td>`;
+    tbody.appendChild(row);
+  });
+}
+function showPatientForm(){ document.getElementById("patient-form").style.display="block"; }
+function editPatient(id){
+  const p = patients.find(x=>x.id===id);
+  document.getElementById("edit-patient-id").value = p.id;
+  document.getElementById("new-patient-name").value = p.name;
+  document.getElementById("new-patient-owner").value = p.owner;
+  document.getElementById("new-patient-type").value = p.type;
+  document.getElementById("new-patient-service").value = p.service;
+  document.getElementById("new-patient-date").value = p.date;
+  document.getElementById("patient-form").style.display="block";
+}
+function savePatient(){
+  const id = parseInt(document.getElementById("edit-patient-id").value);
+  const name = document.getElementById("new-patient-name").value;
+  const owner = document.getElementById("new-patient-owner").value;
+  const type = document.getElementById("new-patient-type").value;
+  const service = document.getElementById("new-patient-service").value;
+  const date = document.getElementById("new-patient-date").value;
+  if(id){
+    const idx = patients.findIndex(x=>x.id===id);
+    patients[idx] = {id, name, owner, type, service, date};
+  } else { patients.push({id:Date.now(), name, owner, type, service, date}); }
+  document.getElementById("patient-form").style.display="none";
+  loadDashboard();
+}
+function deletePatient(id){ patients = patients.filter(p=>p.id!==id); loadDashboard(); }
+
+// --- Medicines ---
+function renderMedicines(){
+  const tbody = document.querySelector("#medicines-table tbody");
+  tbody.innerHTML="";
+  medicines.forEach(m=>{
+    const row = document.createElement("tr");
+    row.innerHTML = `<td>${m.name}</td>
+                     <td>${m.quantity}</td>
+                     <td>
+                      <button class="btn-small" onclick="editMedicine(${m.id})">تعديل</button>
+                      <button class="btn-small" onclick="deleteMedicine(${m.id})">حذف</button>
+                     </td>`;
+    tbody.appendChild(row);
+  });
+}
+function showMedicineForm(){ document.getElementById("medicine-form").style.display="block"; }
+function editMedicine(id){
+  const m = medicines.find(x=>x.id===id);
+  document.getElementById("edit-medicine-id").value = m.id;
+  document.getElementById("new-medicine-name").value = m.name;
+  document.getElementById("new-medicine-qty").value = m.quantity;
+  document.getElementById("medicine-form").style.display="block";
+}
+function saveMedicine(){
+  const id = parseInt(document.getElementById("edit-medicine-id").value);
+  const name = document.getElementById("new-medicine-name").value;
+  const qty = parseInt(document.getElementById("new-medicine-qty").value);
+  if(id){
+    const idx = medicines.findIndex(x=>x.id===id);
+    medicines[idx] = {id, name, quantity: qty};
+  } else { medicines.push({id:Date.now(), name, quantity: qty}); }
+  document.getElementById("medicine-form").style.display="none";
+  loadDashboard();
+}
+function deleteMedicine(id){ medicines = medicines.filter(m=>m.id!==id); loadDashboard(); }
+
+// --- Invoices ---
+function renderInvoices(){
+  const tbody = document.querySelector("#invoices-table tbody");
+  tbody.innerHTML="";
+  invoices.forEach(inv=>{
+    const row = document.createElement("tr");
+    row.innerHTML = `<td>${inv.patient}</td>
+                     <td>${inv.amount}</td>
+                     <td>${inv.date}</td>
+                     <td>
+                      <button class="btn-small" onclick="editInvoice(${inv.id})">تعديل</button>
+                      <button class="btn-small" onclick="deleteInvoice(${inv.id})">حذف</button>
+                     </td>`;
+    tbody.appendChild(row);
+  });
+}
+function showInvoiceForm(){ document.getElementById("invoice-form").style.display="block"; }
+function editInvoice(id){
+  const inv = invoices.find(x=>x.id===id);
+  document.getElementById("edit-invoice-id").value = inv.id;
+  document.getElementById("new-invoice-patient").value = inv.patient;
+  document.getElementById("new-invoice-amount").value = inv.amount;
+  document.getElementById("new-invoice-date").value = inv.date;
+  document.getElementById("invoice-form").style.display="block";
+}
+function saveInvoice(){
+  const id = parseInt(document.getElementById("edit-invoice-id").value);
+  const patient = document.getElementById("new-invoice-patient").value;
+  const amount = parseFloat(document.getElementById("new-invoice-amount").value);
+  const date = document.getElementById("new-invoice-date").value;
+  if(id){
+    const idx = invoices.findIndex(x=>x.id===id);
+    invoices[idx] = {id, patient, amount, date};
+  } else { invoices.push({id:Date.now(), patient, amount, date}); }
+  document.getElementById("invoice-form").style.display="none";
+  loadDashboard();
+}
+function deleteInvoice(id){ invoices = invoices.filter(i=>i.id!==id); loadDashboard(); }
+</script>
+
+</body>
+</html>
